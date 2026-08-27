@@ -23,6 +23,17 @@ export default async function AuthedLayout({
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
         {children}
       </main>
+
+      {/* Owner-requested credit line (2026-08-27) — shows on every authed
+          page (dashboard, evaluation, portfolio, admin, access-code).
+          text-tertiary matches the app's convention for least-prominent
+          copy on the page background (as opposed to text-muted, used for
+          copy sitting on the navy bg-brand bar — see (auth)/layout.tsx).
+          No link for now — the owner may want this pointed at
+          investwithbjorn.com later. */}
+      <footer className="border-t border-subtle px-4 py-4 text-center text-xs text-tertiary sm:px-6">
+        Created by Bjorn
+      </footer>
     </div>
   );
 }

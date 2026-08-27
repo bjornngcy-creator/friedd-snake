@@ -15,6 +15,15 @@ export default function AuthLayout({
       <div className="w-full max-w-sm rounded-xl bg-background p-8 shadow-xl">
         {children}
       </div>
+
+      {/* Owner-requested credit line (2026-08-27), unobtrusive by design.
+          text-muted (not text-tertiary) to match every other bit of copy
+          sitting directly on this bg-brand background above (the "FRIEDD
+          SNAKE Evaluator" label and description) — text-tertiary is tuned
+          for secondary text on a light card surface, not this dark bar, and
+          would be low-contrast here. No link for now — the owner may want
+          this pointed at investwithbjorn.com later. */}
+      <p className="mt-6 text-xs text-muted">Created by Bjorn</p>
     </div>
   );
 }

@@ -279,12 +279,107 @@ Vercel. No manual deploy step.
      P/OCF used the component's default, "Implied entry price" — now
      Dividend uses the same default too. DCF's "Intrinsic value / share"
      is intentionally different (per its own math) and is unchanged.
-- **Phase 4** — Portfolio plan. Not started.
-- **Phase 5** — Admin panel: framework editor (for `framework_versions`) + access-code
-  rotation UI (replacing the current CLI/SQL-only flow). Not started.
-- **Phase 6** — Polish + launch. Not started. **Critical launch blocker:** rotate
-  the access code off the dev seed `WELCOME2026` (still the live code) before
-  students get the link (see `scripts/set-access-code.mjs` in README).
+- **Phase 4 — Portfolio Plan: BUILT, pending migration application and owner
+  review.** New `/portfolio` page (`src/app/(authed)/(gated)/portfolio/page.tsx`),
+  linked in the nav next to Dashboard (`src/components/nav.tsx` — a second
+  header row, so both links stay reachable at 375px without crowding the
+  logo/theme-toggle/logout cluster). One portfolio per student:
+  - **Total capital** (USD) input at the top, plain — no formula, matches
+    the sheet's B1.
+  - **Up to 20 positions** (add/remove, `MAX_POSITIONS` in
+    `src/lib/portfolio.ts`), columns mirroring the sheet §4: ticker, current
+    price, FRIEDD SNAKE score, valuation, allocation %, capital based on
+    allocation, strategy (freeform text, no validation — matches the source
+    sheet).
+  - **Auto-link**: a position ticker the student already has an evaluation
+    for shows that evaluation's score and the SAME live "UV x/y" valuation
+    badge the dashboard shows, via a "View evaluation ↗" link under the
+    ticker input to `/evaluation/[ticker]`. Reuses `countUndervaluedModels`,
+    `computeDcf`, `computeEntryModels`, `resolveValuationConfig`
+    unchanged — no forked valuation logic. A ticker with no evaluation still
+    gets a live price (score/valuation show a dash).
+  - **Live price**: same `getTickerInfo` + `ticker_cache` refresh pattern as
+    the dashboard, extracted into a shared `mapWithConcurrency` helper
+    (`src/lib/concurrency.ts`, now imported by both the dashboard and the
+    portfolio page instead of living only in the dashboard file). Linked
+    evaluations get their `share_price`/`company_name` written back on every
+    portfolio page load, scoped to just this portfolio's tickers — same
+    "refresh on every visit" pattern the evaluation page and dashboard
+    already use. A ticker typed/changed client-side triggers `router.refresh()`
+    after that edit autosaves, so its price/evaluation snapshot appears
+    without a manual reload — there is no separate client-triggered lookup
+    action; every Finnhub call still happens server-side only.
+  - **Capital based on allocation** = total capital × allocation % — the one
+    formula the spec calls out as worth adding, since it doesn't exist
+    anywhere in the source sheet. Never persisted; recomputed on every
+    render (`capitalForAllocation` in `src/lib/portfolio.ts`).
+  - **Benchmark row**: cyan-highlighted, own ticker + live price only —
+    dashes for score/valuation/allocation/capital, excluded from the
+    allocation total, matches the sheet's row 3.
+  - **Running allocation total** with a soft (non-blocking) red warning past
+    100% — the sheet has no hard cap either.
+  - **Persistence**: migration `0009_portfolio.sql` (below), autosaved via
+    `savePortfolio` (`src/lib/actions/portfolio.ts`) on the same 800ms
+    debounce as the valuation form, gated by the same
+    `requireEvaluationAccess` every other mutating action uses.
+  - **Storage choice — one `portfolios` row per user, `positions` as a jsonb
+    array** (not a child table). Justification: every position is always
+    read/written as part of the whole portfolio in one autosave (no
+    independent per-position query or foreign key from elsewhere, unlike
+    `evaluations` which genuinely needs one row per ticker because
+    `/evaluation/[ticker]` links to a specific row) — this mirrors the
+    app's existing convention for `evaluations.inputs` /
+    `evaluations.valuation_inputs`, both jsonb blobs normalized on read via a
+    dedicated `normalize*` function (here, `normalizePortfolio`, capping at
+    20 positions and coercing a malformed shape instead of crashing).
+  - **Migration `0009_portfolio.sql`: NOT YET APPLIED** — written, not run
+    (this build round had placeholder-only `.env.local`, no live DB access).
+    `portfolios` table, `unique (user_id)`, owner-scoped RLS on all four
+    verbs (select/insert/update/delete, `auth.uid() = user_id`) matching the
+    `evaluations` pattern from `0003_phase2_core.sql`, explicit grants for
+    `authenticated`/`service_role`, trailing `notify pgrst, 'reload
+    schema';`. Must be applied (`npm run db-migrate`) before `/portfolio` is
+    used against the real database — until then the page will 42501 on any
+    read/write.
+  - **New verify script**: `npm run verify-portfolio`
+    (`scripts/verify-portfolio.mjs`) — golden-tests the one new pure
+    computation (`capitalForAllocation`), the allocation-total/over-100%
+    check, and `normalizePortfolio`'s 20-row cap + malformed-input handling.
+    Not yet added to the "must still pass" list at the top of this section —
+    add it there once the owner has reviewed Phase 4 live.
+  - **Ambiguity resolved**: the spec doesn't say whether a newly-typed
+    ticker's price/evaluation link should feel instant. Built as "instant
+    after that field's own autosave lands" (an 800ms debounce, then one
+    `router.refresh()`) rather than a separate on-keystroke lookup action —
+    keeps every Finnhub call server-side-only and reuses the exact
+    load-time refresh pattern the dashboard and evaluation page already
+    have, instead of adding a third way to fetch a ticker.
+- **Phase 5 — Zero-maintenance hardening ("gift mode").** Not started.
+  Owner decision (2026-08-27): this app is being handed over as a
+  zero-upkeep gift, not a product with an ops cadence — Phase 5 replaces the
+  admin-panel plan with hardening the app to survive with no owner
+  attention:
+  - **Evergreen access code** — replace the current monthly-rotation flow
+    (`scripts/set-access-code.mjs`, one code per calendar month) with a
+    single code that never expires. No admin UI needed for this; the
+    monthly access-code mechanism itself goes away or becomes a no-op.
+  - **Daily keep-alive cron** — a scheduled ping so the free-tier Supabase
+    project never auto-pauses from inactivity.
+  - **Graceful manual-price fallback** — if Finnhub ever goes away/breaks
+    (free-tier key revoked, service shut down), `getTickerInfo` should fail
+    into a state where the student can type a price manually rather than
+    the ticker/evaluation/portfolio pages breaking outright.
+  - **Future-owner note** — a short doc in the repo (README or a new
+    `docs/` file) explaining what this app is, that it's meant to run
+    unattended, and the one or two things (if any) that could ever need a
+    human — for whoever inherits or revisits this project later.
+  - The old Phase 5 plan (framework editor UI for `framework_versions` +
+    access-code rotation UI) is superseded by the above — not being built.
+- **Phase 6 — Final polish + evergreen launch.** Not started. Depends on
+  Phase 5. Set the evergreen access code (killing the dev seed
+  `WELCOME2026`, which is still the live code — this remains the critical
+  launch blocker), post the link + code to students once, and confirm there
+  is nothing left requiring recurring owner action.
 
 ## Technical facts worth knowing before touching anything
 
@@ -348,4 +443,4 @@ real values come from the owner or the Supabase / Finnhub dashboards:
 - `README.md` — human-facing setup + operations doc (Supabase setup, running
   migrations, setting the monthly access code, running locally).
 - `scripts/` — `db-migrate.mjs`, `set-access-code.mjs`, `verify-scoring.mjs`,
-  `verify-valuation.mjs`.
+  `verify-valuation.mjs`, `verify-display-groups.mjs`, `verify-portfolio.mjs`.

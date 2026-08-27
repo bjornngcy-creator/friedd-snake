@@ -11,7 +11,8 @@
     "db-migrate": "node scripts/db-migrate.mjs",
     "verify-scoring": "node scripts/verify-scoring.mjs",
     "verify-valuation": "node scripts/verify-valuation.mjs",
-    "verify-display-groups": "node scripts/verify-display-groups.mjs"
+    "verify-display-groups": "node scripts/verify-display-groups.mjs",
+    "verify-portfolio": "node scripts/verify-portfolio.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

@@ -129,7 +129,8 @@ export function EvaluationsTable({ rows }: { rows: EvaluationRow[] }) {
   );
 }
 
-function ValuationChip({ badge }: { badge: { undervalued: number; total: number } | null }) {
+/** Exported for reuse by the Phase 4 portfolio form (same badge, same countUndervaluedModels-derived shape) — not just this table. */
+export function ValuationChip({ badge }: { badge: { undervalued: number; total: number } | null }) {
   if (badge == null) {
     return <span className="text-tertiary">—</span>;
   }
@@ -147,7 +148,8 @@ function ValuationChip({ badge }: { badge: { undervalued: number; total: number 
   );
 }
 
-function ScoreChip({ status, finalScore }: { status: string; finalScore: number | null }) {
+/** Exported for reuse by the Phase 4 portfolio form. */
+export function ScoreChip({ status, finalScore }: { status: string; finalScore: number | null }) {
   if (status === "draft") {
     return (
       <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">

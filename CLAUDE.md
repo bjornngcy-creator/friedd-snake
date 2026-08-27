@@ -354,6 +354,51 @@ Vercel. No manual deploy step.
     keeps every Finnhub call server-side-only and reuses the exact
     load-time refresh pattern the dashboard and evaluation page already
     have, instead of adding a third way to fetch a ticker.
+  - **QA fix-first round (post-`27a4ca6`), applied:**
+    1. **Ticker-refresh race, fixed.** The "a ticker changed, refresh after
+       this save" flag (`tickersChangedRef` in `portfolio-form.tsx`) used to
+       be consumed in the save's completion callback. Two overlapping
+       autosaves (edit ticker A -> save(A) in flight -> edit ticker B before
+       save(A) resolves) could let save(A)'s completion consume the flag B's
+       edit had set, refresh early with B still unsaved, and leave save(B)'s
+       own completion seeing an already-cleared flag — silently dropping
+       B's refresh, so its price/evaluation link stayed "—" until another
+       edit or a manual reload. Fixed by snapshotting-and-clearing the flag
+       when the debounce timer FIRES, not when the save completes — every
+       fired save now owns exactly the ticker-changed state that existed at
+       its own fire time, so a later edit that re-sets the flag can never be
+       stolen by an earlier save finishing after it.
+    2. **Allocation % clamp, fixed.** Allocation was unclamped server-side —
+       a crafted/typo'd `1e300` survived `normalizePortfolio` unchanged and
+       multiplied out to a ~300-digit capital string; a negative value
+       rendered a nonsense "$-5,000" with no warning. `normalizePortfolio`
+       now clamps to `[MIN_ALLOCATION_PCT, MAX_ALLOCATION_PCT]` = `[0, 10]`
+       (0% to 1000% — generous but finite). Negative floors to 0 rather than
+       `null`, so the field stays a valid, visible number instead of
+       silently blanking back to "not yet entered". A new
+       `allocationPctRangeWarning` (same soft, non-blocking pattern as
+       `bvpsRangeWarning`/`epsRangeWarning`) covers the client-side gap: the
+       component's own `portfolio` state is never overwritten by a
+       `router.refresh()` (only price/evaluation props refresh), so an
+       out-of-range value can sit on screen unclamped for the rest of the
+       session — the warning is what tells the student that, until a full
+       reload re-normalizes it. `npm run verify-portfolio` covers both
+       bounds (exactly at min/max, just past each, and the `1e300`/large-
+       negative extremes) plus the warning function.
+  - **Backlog (flagged by QA, not fixed — logged 2026-08-27):**
+    1. No negative-caching of pattern-valid-but-nonexistent tickers: 20 junk
+       rows can cost up to 40 uncached Finnhub calls on a single page load
+       (each of `getTickerInfo`'s two endpoints, once per bad ticker,
+       every visit, since a lookup that comes back not-found is never
+       written to `ticker_cache`). Worth a short negative-cache TTL if this
+       becomes a real quota problem.
+    2. Whole-blob last-writer-wins autosave across two tabs/devices editing
+       the same portfolio at once — pre-existing app-wide pattern (same as
+       `evaluations.inputs` / `valuation_inputs`), not a Phase-4-specific
+       gap, not fixed here.
+    3. Nav links (`src/components/nav.tsx`) have no active-page state —
+       cosmetic, candidate for Phase 6 polish alongside the rest of the
+       evergreen-launch pass.
 - **Phase 5 — Zero-maintenance hardening ("gift mode").** Not started.
   Owner decision (2026-08-27): this app is being handed over as a
   zero-upkeep gift, not a product with an ops cadence — Phase 5 replaces the

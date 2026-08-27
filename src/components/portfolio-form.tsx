@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   MAX_POSITIONS,
+  allocationPctRangeWarning,
   capitalForAllocation,
   emptyPosition,
   formatCapital,
@@ -60,11 +61,26 @@ export function PortfolioForm({
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(() => {
+      // QA fix (post-27a4ca6, ticker-refresh race): the flag is
+      // snapshot-and-cleared HERE, when this debounce fires and this save
+      // is about to own it — not in the completion callback below. The old
+      // code cleared the shared ref on completion, so a slower save that
+      // fired FIRST but finished AFTER a second (ticker-changing) edit's
+      // own save had already started could consume the flag the second
+      // edit set, refresh early (before the second edit had even saved),
+      // and leave the second edit's own completion seeing an
+      // already-cleared flag — dropping its refresh entirely. Clearing at
+      // fire time means every save's completion acts only on the ticker-
+      // changed state that existed AT ITS OWN FIRE, so a later edit that
+      // sets the flag again after this fire is never stolen by an earlier
+      // save finishing later.
+      const tickersChangedForThisSave = tickersChangedRef.current;
+      tickersChangedRef.current = false;
+
       startTransition(async () => {
         const result = await savePortfolio(portfolio);
         setSaveState(result.ok ? "saved" : "error");
-        if (result.ok && tickersChangedRef.current) {
-          tickersChangedRef.current = false;
+        if (result.ok && tickersChangedForThisSave) {
           router.refresh();
         }
       });
@@ -260,6 +276,7 @@ function PositionRow({
   onRemove: () => void;
 }) {
   const capital = capitalForAllocation(totalCapital, position.allocation_pct);
+  const allocationWarning = allocationPctRangeWarning(position.allocation_pct);
 
   return (
     <tr>
@@ -300,6 +317,16 @@ function PositionRow({
           onChange={(v) => onUpdate(index, { allocation_pct: v })}
           ariaLabel={`Position ${index + 1} allocation percent`}
         />
+        {/* QA fix (post-27a4ca6): normalizePortfolio clamps whatever gets
+            PERSISTED, but this component's own `portfolio` state is never
+            overwritten by a server round-trip (router.refresh() only
+            refreshes price/evaluation props, see the autosave effect above)
+            — so an out-of-range value the student just typed can sit here,
+            unclamped, until the next full page load. This warning is the
+            only signal of that in the meantime. */}
+        {allocationWarning && (
+          <p className="mt-1 max-w-[9rem] text-xs text-amber-700 dark:text-amber-400">{allocationWarning}</p>
+        )}
       </td>
       <td className="px-3 py-3 text-secondary">{formatCapital(capital)}</td>
       <td className="px-3 py-3">

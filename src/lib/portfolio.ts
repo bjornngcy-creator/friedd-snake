@@ -18,6 +18,51 @@ const MAX_STRATEGY_LENGTH = 500;
 
 const TICKER_MAX_LENGTH = 10;
 
+/**
+ * QA fix (post-27a4ca6): allocation % was unclamped, so a typed/crafted
+ * absurd value (e.g. `1e300`) survived normalizePortfolio unchanged and
+ * produced a ~300-digit capital string (blows the table cell wide), while a
+ * negative value rendered a nonsense "$-5,000" capital with no signal
+ * anything was wrong. Bounds are generous (10x = 1000% allocation is already
+ * an absurd real-world input) but finite, so `capitalForAllocation` can
+ * never again multiply out to something unrenderable.
+ *
+ * Negative -> floors to 0 (MIN_ALLOCATION_PCT), not null: a null would blank
+ * the field back to "not yet entered" in the UI (PercentInput renders
+ * `value == null` as an empty box), silently erasing what the student typed
+ * with no visible trace. Flooring to a concrete, valid 0% keeps the row
+ * numerically sane (0% is a legitimate allocation) and leaves something on
+ * screen the student can see was clamped, rather than making their input
+ * vanish.
+ */
+export const MIN_ALLOCATION_PCT = 0;
+export const MAX_ALLOCATION_PCT = 10; // 1000%
+
+function clampAllocationPct(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  return Math.min(MAX_ALLOCATION_PCT, Math.max(MIN_ALLOCATION_PCT, value));
+}
+
+/**
+ * Soft (non-blocking) range warning — same pattern as bvpsRangeWarning /
+ * epsRangeWarning in src/lib/valuation.ts. Server-side normalizePortfolio
+ * already clamps whatever gets PERSISTED (see clampAllocationPct above),
+ * but the client's own `portfolio` state is never overwritten by a
+ * server round-trip (only price/evaluation-snapshot props refresh, see
+ * portfolio-form.tsx) — so an out-of-range value the student just typed can
+ * sit on screen, unclamped, for the rest of the session. This warning is
+ * what tells them so, rather than letting a "$-5,000" or a wall of digits
+ * pass without comment.
+ */
+export function allocationPctRangeWarning(pct: number | null | undefined): string | null {
+  if (pct == null || !Number.isFinite(pct)) return null;
+  if (pct < MIN_ALLOCATION_PCT) return "Allocation can't be negative — this will be floored to 0% when it saves.";
+  if (pct > MAX_ALLOCATION_PCT) {
+    return `That's over ${MAX_ALLOCATION_PCT * 100}% — it will be capped at ${MAX_ALLOCATION_PCT * 100}% when it saves.`;
+  }
+  return null;
+}
+
 export type PortfolioPosition = {
   /** Uppercased/trimmed, "" when the row hasn't had a ticker typed yet. */
   ticker: string;
@@ -68,7 +113,7 @@ function normalizePosition(raw: unknown): PortfolioPosition {
   const r = raw as Record<string, unknown>;
   return {
     ticker: normalizeTicker(r.ticker),
-    allocation_pct: numOrUndefined(r.allocation_pct),
+    allocation_pct: clampAllocationPct(numOrUndefined(r.allocation_pct)),
     strategy: normalizeStrategy(r.strategy),
   };
 }

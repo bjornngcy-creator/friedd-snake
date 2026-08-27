@@ -8,7 +8,10 @@
 // verify-valuation.mjs / verify-display-groups.mjs.
 
 import {
+  MAX_ALLOCATION_PCT,
   MAX_POSITIONS,
+  MIN_ALLOCATION_PCT,
+  allocationPctRangeWarning,
   capitalForAllocation,
   formatCapital,
   isOverAllocated,
@@ -65,10 +68,51 @@ ok = assertEqual(normalized.positions.length, MAX_POSITIONS, "25 positions cappe
 ok = assertEqual(normalized.total_capital, 50000, "total_capital coerced from a numeric string") && ok;
 ok = assertEqual(normalized.benchmark_ticker, "SPY", "benchmark ticker uppercased") && ok;
 
-const malformedPosition = normalizePortfolio({ positions: ["not an object", { ticker: "  aapl  ", allocation_pct: "12.5" }] });
+const malformedPosition = normalizePortfolio({ positions: ["not an object", { ticker: "  aapl  ", allocation_pct: "1.5" }] });
 ok = assertEqual(malformedPosition.positions[0], { ticker: "", allocation_pct: undefined, strategy: "" }, "a non-object position row normalizes to an empty row instead of crashing") && ok;
 ok = assertEqual(malformedPosition.positions[1].ticker, "AAPL", "position ticker trimmed + uppercased") && ok;
-ok = assertEqual(malformedPosition.positions[1].allocation_pct, 12.5, "position allocation coerced from a numeric string") && ok;
+ok = assertEqual(malformedPosition.positions[1].allocation_pct, 1.5, "position allocation coerced from a numeric string (within range, untouched)") && ok;
+
+// ---------------------------------------------------------------------------
+// QA fix (post-27a4ca6): allocation % clamp. An unclamped value let a
+// 1e300-style input produce a ~300-digit capital string, and a negative
+// input rendered a nonsense "$-5,000" with no signal anything was wrong.
+// normalizePortfolio (server-side, what actually gets PERSISTED) must clamp
+// into [MIN_ALLOCATION_PCT, MAX_ALLOCATION_PCT]; allocationPctRangeWarning
+// is the client-side, non-blocking heads-up for the value sitting
+// unclamped in the browser before that save lands.
+// ---------------------------------------------------------------------------
+console.log("\n=== allocation % clamp ===");
+ok = assertEqual(MIN_ALLOCATION_PCT, 0, "MIN_ALLOCATION_PCT is 0 (0%)") && ok;
+ok = assertEqual(MAX_ALLOCATION_PCT, 10, "MAX_ALLOCATION_PCT is 10 (1000%)") && ok;
+
+function positionWith(allocationPct) {
+  return normalizePortfolio({ positions: [{ ticker: "X", allocation_pct: allocationPct, strategy: "" }] })
+    .positions[0].allocation_pct;
+}
+
+ok = assertEqual(positionWith(0.25), 0.25, "an in-range allocation (25%) passes through unchanged") && ok;
+ok = assertEqual(positionWith(MIN_ALLOCATION_PCT), MIN_ALLOCATION_PCT, "exactly the min bound is untouched") && ok;
+ok = assertEqual(positionWith(MAX_ALLOCATION_PCT), MAX_ALLOCATION_PCT, "exactly the max bound is untouched") && ok;
+ok = assertEqual(positionWith(-0.2), 0, "a negative allocation floors to 0, not null (stays a valid, visible number)") && ok;
+ok = assertEqual(positionWith(-1e6), 0, "a large negative allocation also floors to 0") && ok;
+ok = assertEqual(positionWith(10.5), MAX_ALLOCATION_PCT, "just over the max bound caps at MAX_ALLOCATION_PCT") && ok;
+ok = assertEqual(positionWith(1e300), MAX_ALLOCATION_PCT, "an absurd 1e300 input caps at MAX_ALLOCATION_PCT, never reaches capitalForAllocation uncapped") && ok;
+ok = assertEqual(positionWith(undefined), undefined, "a blank allocation stays undefined (never coerced to 0)") && ok;
+
+ok = assertEqual(
+  capitalForAllocation(10000, positionWith(1e300)),
+  100000,
+  "capital computed from a clamped allocation is a sane, renderable number (not a ~300-digit string)"
+) && ok;
+
+console.log("\n=== allocationPctRangeWarning (client-side, before the clamp above ever runs) ===");
+ok = assertEqual(allocationPctRangeWarning(undefined), null, "no warning when nothing's entered") && ok;
+ok = assertEqual(allocationPctRangeWarning(0.25), null, "no warning for an in-range value") && ok;
+ok = assertEqual(allocationPctRangeWarning(MAX_ALLOCATION_PCT), null, "no warning exactly at the max bound") && ok;
+ok = assertEqual(allocationPctRangeWarning(-0.01) !== null, true, "warns on any negative value") && ok;
+ok = assertEqual(allocationPctRangeWarning(MAX_ALLOCATION_PCT + 0.01) !== null, true, "warns just above the max bound") && ok;
+ok = assertEqual(allocationPctRangeWarning(1e300) !== null, true, "warns on an absurd input") && ok;
 
 console.log(ok ? "\nAll assertions passed." : "\nSome assertions FAILED.");
 if (!ok) process.exit(1);

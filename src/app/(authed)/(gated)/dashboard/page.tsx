@@ -14,7 +14,12 @@ import {
 
 const TICKER_REFRESH_CONCURRENCY = 5;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { "password-reset": passwordReset } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -127,6 +132,12 @@ export default async function DashboardPage() {
 
   return (
     <div>
+      {passwordReset === "1" && (
+        <p className="mb-6 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+          Your password has been reset.
+        </p>
+      )}
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl text-foreground">Hi, {greetingName}</h1>

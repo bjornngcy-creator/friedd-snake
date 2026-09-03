@@ -577,6 +577,27 @@ manual deploy step.
   request (with `/api/keepalive` explicitly exempted for Vercel Cron, see Phase 5);
   `src/app/(authed)/(gated)/layout.tsx` does the real access check (`hasAccess`,
   evergreen since Phase 5 — no longer month-scoped) and the admin bypass.
+- **Password reset (2026-09-03 mini-round):** `/forgot-password` and
+  `/reset-password` (both under `(auth)`, unauthenticated-reachable) —
+  `resetPasswordForEmail`/`updateUser` run via the BROWSER client
+  (`src/lib/supabase/client.ts`), not a server action, since the recovery
+  session is established client-side by that same client
+  (`detectSessionInUrl`, flow-agnostic: works whether this project is
+  configured for PKCE `?code=` or classic `#access_token=` hash — see the
+  comment in `src/app/(auth)/reset-password/page.tsx`). `src/lib/supabase/proxy.ts`
+  gained a `NO_REDIRECT_PATHS` category (distinct from `PUBLIC_PATHS`) for
+  `/reset-password`: it must never bounce a visitor either direction,
+  since `getClaims()` still sees "logged out" at the moment the recovery
+  redirect's INITIAL page request hits this proxy (the session is only
+  established a moment later, client-side). **Supabase Auth → URL
+  Configuration → Redirect URLs must allowlist
+  `https://equitycompass.vercel.app/reset-password` AND
+  `https://friedd-snake.vercel.app/reset-password`** (both domains serve
+  the same deployment) — `resetPasswordForEmail`'s `redirectTo` is built
+  from `window.location.origin` so it's correct for whichever domain the
+  student is on, but Supabase silently rejects any `redirectTo` not on
+  that allowlist. This is a dashboard setting, not something a code change
+  can apply — not done as part of this round.
 
 ## Environment
 

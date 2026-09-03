@@ -56,6 +56,11 @@ no passwords or keys live in this file or anywhere in this repository.
   students just get a small "enter the price manually" box on the
   evaluation page instead of an automatic price. Nothing else changes.
   See "If Finnhub dies" below.
+- **Forgotten passwords.** Students can reset their own password via
+  "Forgot password?" on the login page — no need to ever do this for them.
+  The reset emails come from Supabase's own built-in sender, which is
+  rate-limited on the free tier (a student who requests several resets in
+  a row will just need to wait a few minutes between attempts).
 
 ## The one command you might actually need: changing the access code
 

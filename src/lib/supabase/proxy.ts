@@ -1,15 +1,36 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Paths that don't require an authenticated user.
-// /api/keepalive (Phase 5 "gift mode" — src/app/api/keepalive/route.ts) is
-// hit daily by Vercel Cron, which never carries a session cookie — without
-// this it would be redirected to /login (a 307, not the 200 the cron
-// expects) instead of ever reaching the route and touching the DB.
-const PUBLIC_PATHS = ["/login", "/signup", "/api/keepalive"];
+// Paths that don't require an authenticated user. An already-logged-in
+// visitor gets bounced away from these to /dashboard (see below) — that's
+// the right call for login/signup/forgot-password (nothing there is useful
+// once you're already signed in), but NOT for /reset-password, which is
+// handled separately below.
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password"];
 
-function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some(
+// Paths that skip the auth redirect entirely, in BOTH directions —
+// reachable whether or not the visitor currently has a session, and never
+// force-redirected either way.
+//
+// /reset-password: Supabase's password-recovery email redirects the
+// browser here, and the recovery session gets established CLIENT-SIDE
+// (src/lib/supabase/client.ts's detectSessionInUrl, on by default) AFTER
+// this proxy's server-side check already ran on the initial page request —
+// so at the moment this check runs, the visitor still looks unauthenticated
+// to `getClaims()` even on a perfectly valid, fresh recovery link. Treating
+// it as a normal "public" path would be wrong too: PUBLIC_PATHS bounces an
+// ALREADY-authenticated visitor to /dashboard, and once the recovery
+// session finishes establishing itself a moment later, a reload of this
+// same page would get bounced away before the student ever sets their new
+// password. This path needs "never redirect, regardless of auth state,"
+// which is its own category, not a fit for either existing list.
+//
+// /api/keepalive: hit daily by Vercel Cron, which never carries a session
+// cookie and expects a plain 200, not a redirect either way.
+const NO_REDIRECT_PATHS = ["/reset-password", "/api/keepalive"];
+
+function matchesPath(pathname: string, paths: string[]) {
+  return paths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 }
@@ -51,13 +72,19 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (!user && !isPublicPath(request.nextUrl.pathname)) {
+  const pathname = request.nextUrl.pathname;
+
+  if (matchesPath(pathname, NO_REDIRECT_PATHS)) {
+    return supabaseResponse;
+  }
+
+  if (!user && !matchesPath(pathname, PUBLIC_PATHS)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && isPublicPath(request.nextUrl.pathname)) {
+  if (user && matchesPath(pathname, PUBLIC_PATHS)) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

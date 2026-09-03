@@ -13,10 +13,12 @@ const dmSerifDisplay = DM_Serif_Display({
   weight: "400",
 });
 
+// De-branded 2026-09-03 — the app's own name (Equity Compass) is unaffected;
+// only the company-tied framework name is gone from student-facing copy.
 export const metadata: Metadata = {
-  title: "Equity Compass | FRIEDD SNAKE Evaluator",
+  title: "Equity Compass | Stock Evaluator",
   description:
-    "Equity Compass — the FRIEDD SNAKE stock evaluation tool for Invest With Bjorn students.",
+    "Equity Compass — a stock evaluation tool for Invest With Bjorn students.",
 };
 
 // Phase 3.1 item 15 — dark mode preference, applied before paint. This has to

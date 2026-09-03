@@ -148,7 +148,7 @@ export function PortfolioForm({
               <th className="px-3 py-3">No.</th>
               <th className="px-3 py-3">Ticker</th>
               <th className="px-3 py-3">Current price</th>
-              <th className="px-3 py-3">FRIEDD SNAKE</th>
+              <th className="px-3 py-3">Score</th>
               <th className="px-3 py-3">Valuation</th>
               <th className="px-3 py-3">Allocation %</th>
               <th className="px-3 py-3">Capital</th>

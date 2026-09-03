@@ -130,7 +130,7 @@ export default async function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl text-foreground">Hi, {greetingName}</h1>
-          <p className="mt-1 text-sm text-secondary">Your FRIEDD SNAKE evaluations.</p>
+          <p className="mt-1 text-sm text-secondary">Your stock evaluations.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <TickerQuickInput />
@@ -172,7 +172,7 @@ function EmptyState() {
     <div className="rounded-xl border border-dashed border-subtle bg-surface p-10 text-center">
       <h2 className="font-serif text-lg text-foreground">Run your first evaluation</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-secondary">
-        FRIEDD SNAKE scores a company on financial health, moats, and risk in three simple steps.
+        This tool scores a company on financial health, moats, and risk in three simple steps.
       </p>
 
       <ol className="mx-auto mt-6 grid max-w-2xl gap-4 text-left sm:grid-cols-3">

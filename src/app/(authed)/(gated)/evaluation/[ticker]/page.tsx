@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasCurrentMonthAccess, isAdmin } from "@/lib/access";
+import { hasAccess, isAdmin } from "@/lib/access";
 import { getPublishedFramework } from "@/lib/framework";
 import { getTickerInfo } from "@/lib/ticker";
 import { EvaluationForm } from "@/components/evaluation-form";
@@ -36,15 +36,15 @@ export default async function EvaluationPage({
     return <ErrorState message="You need to be logged in to see this." />;
   }
 
-  // Re-check the monthly access gate here, not just in the (gated) layout.
-  // Layouts and pages render concurrently, so the layout's redirect() does
-  // NOT stop this page's body from running — without this check a student
-  // who has never entered the code (or is locked out) still triggers the
-  // Finnhub lookup and the evaluations insert below, burning API quota and
-  // leaving phantom rows they'd see the moment they do unlock.
+  // Re-check the access gate here, not just in the (gated) layout. Layouts
+  // and pages render concurrently, so the layout's redirect() does NOT stop
+  // this page's body from running — without this check a student who has
+  // never entered the code (or is locked out) still triggers the Finnhub
+  // lookup and the evaluations insert below, burning API quota and leaving
+  // phantom rows they'd see the moment they do unlock.
   if (
     !(await isAdmin(supabase, user.id)) &&
-    !(await hasCurrentMonthAccess(supabase, user.id))
+    !(await hasAccess(supabase, user.id))
   ) {
     redirect("/access-code");
   }
@@ -56,10 +56,19 @@ export default async function EvaluationPage({
     );
   }
 
+  // Phase 5 hardening (owner item 6, Finnhub fallback) — this USED to bail
+  // out to a dead-end <ErrorState> the moment getTickerInfo failed, which
+  // meant a brand-new evaluation could never even be CREATED while Finnhub
+  // was down (dead key, outage, or a genuinely obscure ticker). It now
+  // degrades instead: company name falls back to the ticker itself (there's
+  // nowhere else for the student to type one), price stays null until a
+  // live fetch succeeds (this page's own next visit, or the dashboard/
+  // portfolio's bulk refresh) or the student enters it manually — see
+  // ManualPriceEntry in src/components/evaluation-form.tsx, rendered
+  // whenever sharePrice is null. Ticker/name/price are still the ONLY
+  // auto-fetched data (pedagogy rule, CLAUDE.md) — this only changes what
+  // happens when that one fetch fails, not what else gets fetched.
   const tickerLookup = await getTickerInfo(ticker);
-  if (!tickerLookup.ok) {
-    return <ErrorState message={tickerLookup.error} ticker={ticker} />;
-  }
 
   const { data: existing } = await supabase
     .from("evaluations")
@@ -71,25 +80,29 @@ export default async function EvaluationPage({
   let evaluation = existing;
 
   if (evaluation) {
-    // Refresh price/name on every visit; inputs and scores are untouched.
-    const { data: updated } = await supabase
-      .from("evaluations")
-      .update({
-        company_name: tickerLookup.data.companyName,
-        share_price: tickerLookup.data.price,
-      })
-      .eq("id", evaluation.id)
-      .select()
-      .single();
-    if (updated) evaluation = updated;
+    if (tickerLookup.ok) {
+      // Refresh price/name on every visit; inputs and scores are untouched.
+      const { data: updated } = await supabase
+        .from("evaluations")
+        .update({
+          company_name: tickerLookup.data.companyName,
+          share_price: tickerLookup.data.price,
+        })
+        .eq("id", evaluation.id)
+        .select()
+        .single();
+      if (updated) evaluation = updated;
+    }
+    // else: lookup failed — leave whatever's already stored (possibly a
+    // prior manual price entry) untouched rather than clobbering it.
   } else {
     const { data: inserted, error } = await supabase
       .from("evaluations")
       .insert({
         user_id: user.id,
         ticker,
-        company_name: tickerLookup.data.companyName,
-        share_price: tickerLookup.data.price,
+        company_name: tickerLookup.ok ? tickerLookup.data.companyName : ticker,
+        share_price: tickerLookup.ok ? tickerLookup.data.price : null,
         framework_version: framework.version,
         status: "draft",
         inputs: {},

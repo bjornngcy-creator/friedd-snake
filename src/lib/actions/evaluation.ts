@@ -199,3 +199,40 @@ export async function deleteEvaluation(
 
   return { ok: true };
 }
+
+export type UpdateSharePriceResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Phase 5 hardening (owner item 6, Finnhub fallback) — share price is
+ * normally the ONE thing this app auto-fetches (pedagogy rule, CLAUDE.md);
+ * this is the escape hatch for when that fetch can't happen at all (a dead
+ * Finnhub key, an outage, or a genuinely obscure ticker). Called from
+ * ManualPriceEntry in src/components/evaluation-form.tsx, which only
+ * renders when the evaluation has no share price yet — so this never lets
+ * a student casually override a live-fetched price, only fill in the gap
+ * when there isn't one.
+ */
+export async function updateSharePrice(
+  evaluationId: string,
+  price: number
+): Promise<UpdateSharePriceResult> {
+  const access = await requireEvaluationAccess();
+  if (!access.ok) return { ok: false, error: access.error };
+  const { supabase, userId } = access;
+
+  if (!Number.isFinite(price) || price <= 0) {
+    return { ok: false, error: "Enter a price greater than 0." };
+  }
+
+  const { error } = await supabase
+    .from("evaluations")
+    .update({ share_price: price, updated_at: new Date().toISOString() })
+    .eq("id", evaluationId)
+    .eq("user_id", userId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true };
+}

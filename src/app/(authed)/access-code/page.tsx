@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasCurrentMonthAccess, isAdmin } from "@/lib/access";
+import { hasAccess, isAdmin } from "@/lib/access";
 import { AccessCodeForm } from "@/components/access-code-form";
 
 export default async function AccessCodePage() {
@@ -15,23 +15,22 @@ export default async function AccessCodePage() {
     redirect("/login");
   }
 
-  // Admins bypass the monthly gate entirely — never show them this page.
+  // Admins bypass the access-code gate entirely — never show them this page.
   if (await isAdmin(supabase, user.id)) {
     redirect("/dashboard");
   }
 
-  if (await hasCurrentMonthAccess(supabase, user.id)) {
+  if (await hasAccess(supabase, user.id)) {
     redirect("/dashboard");
   }
 
   return (
     <div className="mx-auto max-w-sm rounded-xl border border-subtle bg-surface p-8 shadow-sm">
-      <h1 className="font-serif text-2xl text-foreground">
-        Enter this month&apos;s access code
-      </h1>
+      {/* Phase 5 "gift mode" (2026-09-03): one-time unlock, not a monthly
+          renewal — copy updated to drop the rotation framing. */}
+      <h1 className="font-serif text-2xl text-foreground">Enter your access code</h1>
       <p className="mt-1 text-sm text-secondary">
-        Your access code rotates monthly. Check your community channel for
-        the current one.
+        Check your community channel for the access code.
       </p>
       <AccessCodeForm />
     </div>

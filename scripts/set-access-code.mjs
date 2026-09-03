@@ -1,5 +1,13 @@
 #!/usr/bin/env node
-// Sets (or rotates) the access code for a given month.
+// Sets the access code. Unchanged since Phase 5 "gift mode" (2026-09-03) —
+// access_codes is still keyed by month and this script still writes
+// {month, code_hash} exactly as before. What changed is how the code gets
+// CHECKED (src/lib/actions/access-code.ts now always compares against
+// whichever row is most recent, not "this month's" row specifically) — so
+// running this once sets an evergreen code that keeps working indefinitely,
+// with no need to re-run it every month. Run it again later (with or
+// without an explicit month) only if you actually want to change the code;
+// the new row will sort newest and supersede the old one.
 //
 // Usage:
 //   node scripts/set-access-code.mjs <plaintext-code> [YYYY-MM]

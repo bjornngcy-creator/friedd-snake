@@ -2,7 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Paths that don't require an authenticated user.
-const PUBLIC_PATHS = ["/login", "/signup"];
+// /api/keepalive (Phase 5 "gift mode" — src/app/api/keepalive/route.ts) is
+// hit daily by Vercel Cron, which never carries a session cookie — without
+// this it would be redirected to /login (a 307, not the 200 the cron
+// expects) instead of ever reaching the route and touching the DB.
+const PUBLIC_PATHS = ["/login", "/signup", "/api/keepalive"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(

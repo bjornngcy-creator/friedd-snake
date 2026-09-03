@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasCurrentMonthAccess, isAdmin } from "@/lib/access";
+import { hasAccess, isAdmin } from "@/lib/access";
 
-// Wraps everything that requires this month's access code to already be
-// unlocked (dashboard, admin, and future Phase 2+ tool pages).
-// Admins (profiles.is_admin = true) skip the monthly access-code requirement
-// entirely — they never need to enter a code.
+// Wraps everything that requires the access code to already be unlocked
+// (dashboard, admin, portfolio, and future tool pages). Phase 5 "gift
+// mode": unlocking is a one-time thing now, not a monthly renewal — see
+// hasAccess in src/lib/access.ts. Admins (profiles.is_admin = true) skip
+// the access-code requirement entirely — they never need to enter a code.
 export default async function GatedLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -22,7 +23,7 @@ export default async function GatedLayout({
     return <>{children}</>;
   }
 
-  if (!(await hasCurrentMonthAccess(supabase, user.id))) {
+  if (!(await hasAccess(supabase, user.id))) {
     redirect("/access-code");
   }
 

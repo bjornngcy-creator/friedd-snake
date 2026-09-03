@@ -9,11 +9,18 @@ Built for ~150 Invest With Bjorn students. This README is written for the
 owner, not a developer — follow it top to bottom the first time you set this
 up.
 
+**Wondering if the app still works, or what to do if a student says it's
+down? Read `docs/OWNER-NOTES.md` first** — it's short, plain-English, and
+written for exactly that question. As of Phase 5 ("gift mode"), this app
+is meant to run with zero ongoing/monthly upkeep.
+
 Setting up on a brand-new computer? Use `docs/SETUP.md` for the short version.
-This README covers the full picture, including Supabase setup and monthly
-operations. `docs/framework-spec.md` is the full FRIEDD SNAKE scoring spec;
-`docs/phase3-valuation-spec.md` is the build spec for the valuation module.
-`CLAUDE.md` is the brief for Claude Code sessions working on this repo.
+This README covers the full picture, including Supabase setup.
+`docs/framework-spec.md` is the full scoring spec (internal doc — the
+framework name in that file predates a 2026-09 de-branding pass and isn't
+shown to students anymore, see `CLAUDE.md`); `docs/phase3-valuation-spec.md`
+is the build spec for the valuation module. `CLAUDE.md` is the brief for
+Claude Code sessions working on this repo.
 
 ## 1. Create the Supabase project
 
@@ -82,11 +89,12 @@ SQL Editor, swapping in your own email:
 update public.profiles set is_admin = true where email = 'you@example.com';
 ```
 
-## 6. Set the monthly access code
+## 6. Set the access code
 
-Students enter this code once per calendar month (Asia/Singapore time) to
-keep using the app. There are two ways to set or rotate it — pick whichever
-is easier for you each month.
+As of Phase 5 ("gift mode"), the access code is **evergreen** — a student
+enters it once, ever, and stays unlocked forever after. You only need to
+run this once, not every month (see `docs/OWNER-NOTES.md` for the
+day-to-day version of this).
 
 **Option A — the Node script (recommended):**
 
@@ -97,26 +105,24 @@ node scripts/set-access-code.mjs YOUR-NEW-CODE
 ```
 
 This reads your Supabase keys from `.env.local`, hashes the code, and
-upserts it for the current month. To set a specific month:
-
-```bash
-node scripts/set-access-code.mjs YOUR-NEW-CODE 2026-09
-```
+upserts it into `access_codes` (still keyed internally by calendar month,
+but that's now just a historical stamp — see the comment in
+`src/lib/actions/access-code.ts` — not an expiry). Running this again
+later (e.g. because you genuinely want to change the code) sets a new one
+that supersedes the old.
 
 **Option B — the SQL Editor:**
 
-Open `supabase/set-access-code.sql`, edit the month and code, paste into
-the SQL Editor, and run it.
+Open `supabase/set-access-code.sql`, edit the code, paste into the SQL
+Editor, and run it.
 
 The dev seed code from the migration (`WELCOME2026`) only exists for local
-testing — rotate it with one of the options above before real students get
-access.
+testing — set a real one with one of the options above before real
+students get access.
 
-Two things to know: the code is **case-insensitive** (it's normalized to
+One thing to know: the code is **case-insensitive** (it's normalized to
 uppercase and trimmed before hashing and before checking, so `welcome2026`,
-`WELCOME2026`, and `  Welcome2026  ` all work identically); and a new month
-means a new lock — set the next month's code before the 1st (Singapore time)
-or everyone is locked out until you do.
+`WELCOME2026`, and `  Welcome2026  ` all work identically).
 
 **Brute-force lockout:** 5 consecutive wrong attempts locks a student out of
 further access-code attempts for 1 hour (tracked in
@@ -124,7 +130,7 @@ further access-code attempts for 1 hour (tracked in
 attempt, and the lock clears itself after an hour — no admin action needed.
 
 **Admins skip the code entirely.** Any user with `profiles.is_admin = true`
-never sees the access-code screen — the monthly gate is bypassed for them.
+never sees the access-code screen — the gate is bypassed for them.
 
 ## 7. Run it locally
 

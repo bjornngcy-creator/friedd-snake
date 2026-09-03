@@ -16,10 +16,14 @@ export default async function AdminPage() {
     <div>
       <h1 className="font-serif text-2xl text-foreground">Admin</h1>
       <p className="mt-2 text-slate-500">
-        Access-code rotation and student management are coming in a later
-        phase. For now, set the monthly code with{" "}
+        Student management isn&apos;t built yet. The access code is evergreen
+        now (Phase 5 &quot;gift mode&quot;) — set it once with{" "}
         <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm">
           scripts/set-access-code.mjs
+        </code>{" "}
+        and it stays valid until you run that again. See{" "}
+        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm">
+          docs/OWNER-NOTES.md
         </code>
         .
       </p>

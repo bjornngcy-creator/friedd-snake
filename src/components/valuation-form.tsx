@@ -357,6 +357,14 @@ export function ValuationSection({
   );
 }
 
+// Read-only by design, even during the Finnhub-fallback (Phase 5, owner
+// item 6) state: EvaluationHeader further up the SAME page (see
+// evaluation-form.tsx's ManualPriceEntry) is where the student fixes a
+// missing price, not here — one editable price control per page, not two
+// competing inputs for the same underlying value. Saving there triggers a
+// router.refresh(), which re-fetches this evaluation row too, so this
+// display picks up the new price automatically without needing its own
+// edit UI.
 function ValuationHeader({ evaluation }: { evaluation: EvaluationData }) {
   return (
     <div className="rounded-xl border border-subtle bg-surface p-6 shadow-sm">

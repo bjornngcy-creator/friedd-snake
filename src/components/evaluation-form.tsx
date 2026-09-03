@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   computeScore,
   resolveSourceUrl,
@@ -19,6 +20,7 @@ import {
   markEvaluationComplete,
   reopenEvaluation,
   saveEvaluationInputs,
+  updateSharePrice,
 } from "@/lib/actions/evaluation";
 
 type EvaluationData = {
@@ -225,12 +227,16 @@ function EvaluationHeader({ evaluation, today }: { evaluation: EvaluationData; t
             <span className="text-secondary">{evaluation.companyName}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-secondary">
-            <span>
-              Share price:{" "}
-              <span className="font-medium text-foreground">
-                {evaluation.sharePrice != null ? `$${evaluation.sharePrice.toFixed(2)}` : "—"}
+            {evaluation.sharePrice != null ? (
+              <span>
+                Share price:{" "}
+                <span className="font-medium text-foreground">
+                  ${evaluation.sharePrice.toFixed(2)}
+                </span>
               </span>
-            </span>
+            ) : (
+              <ManualPriceEntry evaluationId={evaluation.id} />
+            )}
             <span>{today}</span>
           </div>
         </div>
@@ -246,6 +252,71 @@ function EvaluationHeader({ evaluation, today }: { evaluation: EvaluationData; t
         </a>
       </div>
     </div>
+  );
+}
+
+/**
+ * Finnhub fallback (Phase 5 hardening, owner item 6) — renders ONLY when
+ * this evaluation has no share price at all yet (see EvaluationHeader
+ * above), i.e. the live auto-fetch (src/lib/ticker.ts, via
+ * page.tsx) couldn't resolve one: a dead/missing Finnhub key, an outage, or
+ * a genuinely obscure ticker. Price/name auto-fill is the one thing this
+ * app is allowed to auto-fetch (pedagogy rule, CLAUDE.md) — this doesn't
+ * add a second auto-fetched field, it's the degrade-to-manual path for when
+ * that one fetch fails outright, so the evaluation (and the valuation
+ * section below, which reads the same price) stays usable instead of
+ * dead-ending. The moment a live fetch succeeds elsewhere (this page's next
+ * visit, or the dashboard/portfolio bulk refresh), the real price takes
+ * over and this control disappears on the next load.
+ */
+function ManualPriceEntry({ evaluationId }: { evaluationId: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function handleSave() {
+    const price = Number(value);
+    if (!Number.isFinite(price) || price <= 0) {
+      setError("Enter a price greater than 0.");
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      const result = await updateSharePrice(evaluationId, price);
+      if (result.ok) {
+        router.refresh();
+      } else {
+        setError(result.error);
+      }
+    });
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="text-amber-700 dark:text-amber-400">
+        Live price lookup isn&apos;t available right now — enter it manually:
+      </span>
+      <input
+        type="number"
+        step="any"
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Price"
+        aria-label="Share price"
+        className="w-24 rounded-md border border-subtle bg-surface px-2 py-1 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+      />
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={isPending}
+        className="rounded-md border border-brand px-2 py-1 text-xs font-medium text-brand transition hover:bg-brand hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 dark:border-accent dark:text-accent dark:hover:bg-accent dark:hover:text-brand"
+      >
+        {isPending ? "Saving…" : "Save price"}
+      </button>
+      {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
+    </span>
   );
 }
 
@@ -269,8 +340,15 @@ function GroupCard({
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-subtle pb-4">
         <div>
           <h2 className="font-serif text-xl text-foreground">{group.title}</h2>
-          {/* Small, muted sub-label carrying the original acronym (Phase 3.1 item 14) — e.g. "F.R.I.E.D.D" under "Quantitative Analysis". */}
-          {group.subtitle && <p className="text-xs font-semibold uppercase tracking-wide text-tertiary">{group.subtitle}</p>}
+          {/* De-branded 2026-09-03: the Phase 3.1 item 14 sub-label used to
+              show the original company-tied acronym here (e.g. "F.R.I.E.D.D"
+              under "Quantitative Analysis") — deliberately removed and never
+              rendered again, regardless of what `group.subtitle` holds in
+              the DB. Migration 0010 nulls it going forward, but this
+              component no longer reads the field at all, so de-branding
+              doesn't depend on migration timing (same "both orders safe"
+              posture as the 0008 round) — even a framework version that
+              still carries an old subtitle value can never surface it. */}
         </div>
 
         {group.equity_scope_note && (

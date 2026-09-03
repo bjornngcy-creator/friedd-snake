@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasCurrentMonthAccess, isAdmin } from "@/lib/access";
+import { hasAccess, isAdmin } from "@/lib/access";
 import { getPublishedFramework } from "@/lib/framework";
 import { getTickerInfo, type TickerLookupResult } from "@/lib/ticker";
 import { mapWithConcurrency } from "@/lib/concurrency";
@@ -31,7 +31,7 @@ export default async function PortfolioPage() {
     return <ErrorState message="You need to be logged in to see this." />;
   }
 
-  if (!(await isAdmin(supabase, user.id)) && !(await hasCurrentMonthAccess(supabase, user.id))) {
+  if (!(await isAdmin(supabase, user.id)) && !(await hasAccess(supabase, user.id))) {
     redirect("/access-code");
   }
 

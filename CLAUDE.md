@@ -256,10 +256,15 @@ Vercel. No manual deploy step.
      that field's input — fixed by truncating helper links
      (`inline-block max-w-full truncate` on the `<a>`) so they're always
      one line; error/warning text still wraps freely.
-  - **Not a bug, do not "fix":** the owner confirmed (2026-08-11) that the
+  - ~~**Not a bug, do not "fix":** the owner confirmed (2026-08-11) that the
     "FRIEDD SNAKE EVALUATOR" branding in the nav bar, browser tab title,
     and dashboard subtitle is intentional. A future session should not
-    rename/remove it without being explicitly asked.
+    rename/remove it without being explicitly asked.~~ — **REVERSED
+    2026-09-03.** The owner is leaving the company that owns the FRIEDD
+    SNAKE framework name, so nothing company-tied may remain
+    student-facing. See the Phase 5 de-branding entry below for the full
+    sweep — this note is struck, not deleted, so the history of the
+    reversal stays visible.
 - **Phase 3.2b item 4/5 — year-box clipping + entry-price label
   consistency: BUILT (owner-approved, 2026-08-11, same mini-round as the
   PEG summary row).**
@@ -399,32 +404,138 @@ Vercel. No manual deploy step.
     3. Nav links (`src/components/nav.tsx`) have no active-page state —
        cosmetic, candidate for Phase 6 polish alongside the rest of the
        evergreen-launch pass.
-- **Phase 5 — Zero-maintenance hardening ("gift mode").** Not started.
-  Owner decision (2026-08-27): this app is being handed over as a
-  zero-upkeep gift, not a product with an ops cadence — Phase 5 replaces the
-  admin-panel plan with hardening the app to survive with no owner
-  attention:
-  - **Evergreen access code** — replace the current monthly-rotation flow
-    (`scripts/set-access-code.mjs`, one code per calendar month) with a
-    single code that never expires. No admin UI needed for this; the
-    monthly access-code mechanism itself goes away or becomes a no-op.
-  - **Daily keep-alive cron** — a scheduled ping so the free-tier Supabase
-    project never auto-pauses from inactivity.
-  - **Graceful manual-price fallback** — if Finnhub ever goes away/breaks
-    (free-tier key revoked, service shut down), `getTickerInfo` should fail
-    into a state where the student can type a price manually rather than
-    the ticker/evaluation/portfolio pages breaking outright.
-  - **Future-owner note** — a short doc in the repo (README or a new
-    `docs/` file) explaining what this app is, that it's meant to run
-    unattended, and the one or two things (if any) that could ever need a
-    human — for whoever inherits or revisits this project later.
-  - The old Phase 5 plan (framework editor UI for `framework_versions` +
-    access-code rotation UI) is superseded by the above — not being built.
+- **Phase 5 — De-branding + zero-maintenance hardening ("gift mode"):
+  BUILT, pending migration 0010 application and owner review.** Owner
+  decision (2026-08-27, de-branding added/reversed-in 2026-09-03): this app
+  is being handed over as a zero-upkeep gift, and the owner is leaving the
+  company that owns the FRIEDD SNAKE framework name — nothing company-tied
+  may remain student-facing anymore.
+
+  **De-branding sweep (2026-09-03):**
+  - Every student-facing "FRIEDD SNAKE" / "FRIEDD" / "SNAKE" occurrence is
+    gone: nav tagline (`src/components/nav.tsx`, "FRIEDD SNAKE Evaluator" →
+    "STOCK EVALUATOR"), the auth pages' tagline + description
+    (`src/app/(auth)/layout.tsx`, same "STOCK EVALUATOR" label; "Score
+    every stock you're considering against the FRIEDD SNAKE framework." →
+    "...against a structured framework."), the browser tab title/metadata
+    (`src/app/layout.tsx`, "Equity Compass | FRIEDD SNAKE Evaluator" →
+    "Equity Compass | Stock Evaluator"), the dashboard subtitle and
+    empty-state copy (`src/app/(authed)/(gated)/dashboard/page.tsx`, "Your
+    FRIEDD SNAKE evaluations." → "Your stock evaluations.", and the
+    empty-state sentence reworded), and the Portfolio table's score column
+    header (`src/components/portfolio-form.tsx`, "FRIEDD SNAKE" → "Score").
+    The app's own name, **Equity Compass, is unaffected** — only the
+    company-tied framework name is gone.
+  - The muted acronym sub-labels under the section headings ("F.R.I.E.D.D"
+    under Quantitative Analysis, "SNAKE" under Qualitative Analysis, set by
+    0008) are removed at the CODE level, not just conditionally hidden —
+    `src/components/evaluation-form.tsx`'s group header no longer reads
+    `group.subtitle` at all, so de-branding takes effect the moment this
+    code deploys, independent of migration timing (same "both orders safe"
+    posture as the 0008 round). Migration `0010_debrand_group_subtitles.sql`
+    nulls the underlying `display.groups[].subtitle` values in the DB too,
+    guarded the same way as 0004/0005/0007/0008 (confirms both groups' keys
+    AND their exact current subtitle strings before nulling — a no-op on
+    anything unexpected). **NOT YET APPLIED** (no live DB access this
+    round) — apply with `npm run db-migrate` before/after this code
+    deploys, either order is safe.
+  - Group/table titles ("Quantitative Analysis", "Qualitative Analysis",
+    "Risks", "Economic Moats") and every scoring criterion key are
+    UNCHANGED — only the two subtitle values are gone. Section-level
+    `subtitle` text (e.g. "Financial health", "Each risk present costs -1")
+    is untouched too — that's descriptive framework text, not a
+    company-tied acronym, and was never rendered as company branding.
+  - Internal names are deliberately left alone per the owner's own scoping:
+    the GitHub repo (`friedd-snake`), code identifiers
+    (`src/lib/scoring.ts`'s "FRIEDD SNAKE scoring engine" comment, etc.),
+    and `docs/framework-spec.md`'s references all still say FRIEDD SNAKE —
+    none of that is student-facing, and renaming files/functions/repos for
+    a branding change with zero user-facing value would be pure churn.
+
+  **Zero-maintenance hardening:**
+  - **Evergreen access code.** `hasCurrentMonthAccess` (checked
+    `user_access.month === currentMonthSGT()`, so a grant silently expired
+    every calendar month) is now `hasAccess` in `src/lib/access.ts` — any
+    past redemption, any month, counts forever. Every prior redemption is
+    retroactively evergreen the moment this ships; no backfill needed.
+    `verifyAccessCode` (`src/lib/actions/access-code.ts`) now checks the
+    LATEST `access_codes` row (`order by month desc limit 1`) instead of
+    filtering to the current month, so a code set once with
+    `scripts/set-access-code.mjs` stays valid indefinitely — running that
+    script again later (with a newer month) is how you'd deliberately
+    change the code, since the new row sorts newest and supersedes the old
+    one. **No schema migration needed** — `access_codes`/`user_access` keep
+    their existing `month`-keyed shape; `month` is now purely a historical
+    "when was this set/redeemed" stamp, not an expiry gate, on both tables.
+    `scripts/set-access-code.mjs` needed NO code changes (still upserts
+    `{month, code_hash}` exactly as before) — only its header comment was
+    updated to explain the new evergreen behavior. Student-facing "monthly"
+    framing removed from `src/app/(authed)/access-code/page.tsx` ("Enter
+    this month's access code" → "Enter your access code"; the rotation
+    sentence dropped), `src/components/access-code-form.tsx` ("Unlock this
+    month" → "Unlock access"), and every error string in
+    `verifyAccessCode`/`require-evaluation-access.ts`'s `ACCESS_EXPIRED_ERROR`
+    (constant name kept, copy changed). `README.md` step 6 and
+    `supabase/set-access-code.sql`'s comment updated for accuracy.
+  - **Daily keep-alive cron.** `vercel.json` (new file) declares one cron
+    hitting `/api/keepalive` at `0 16 * * *` (16:00 UTC = midnight
+    Asia/Singapore). The route (`src/app/api/keepalive/route.ts`) does one
+    trivial service-role read (`framework_versions`, `select version limit
+    1` — deliberately not `access_codes`, which holds bcrypt hashes) inside
+    a try/catch that always still returns `{ok:true}`, so a transient DB
+    hiccup never surfaces as a failure anyone needs to act on. Exempted
+    from the login gate in `src/lib/supabase/proxy.ts`'s `PUBLIC_PATHS`
+    (Vercel Cron never carries a session cookie — without this it would
+    307-redirect to `/login` instead of ever reaching the route). Vercel's
+    Hobby plan only supports daily-or-less-frequent cron invocations
+    anyway, so once a day is both the goal and the ceiling.
+  - **Finnhub fallback.** The evaluation page
+    (`src/app/(authed)/(gated)/evaluation/[ticker]/page.tsx`) used to
+    dead-end on a `getTickerInfo` failure — `return <ErrorState
+    message={tickerLookup.error} .../>` before the evaluation row was even
+    created. That was the actual gap (dashboard/portfolio already degraded
+    gracefully — both already fell back to the last-known stored price and
+    rendered a dash, no fix needed there). Now: company name falls back to
+    the ticker itself on a failed lookup (nowhere else for the student to
+    type one), price stays `null` until a live fetch succeeds or the
+    student enters it manually. New `ManualPriceEntry`
+    (`src/components/evaluation-form.tsx`, in `EvaluationHeader`) renders
+    ONLY when `sharePrice` is null, backed by a new `updateSharePrice`
+    server action (`src/lib/actions/evaluation.ts`, same
+    `requireEvaluationAccess` gate as every other mutating action). Saving
+    triggers `router.refresh()`, which re-fetches the evaluation row for
+    both `EvaluationForm` and `ValuationSection` on the same page (the
+    latter stays read-only by design — one editable price control per
+    page, not two competing inputs for the same value; see the comment on
+    `ValuationHeader` in `src/components/valuation-form.tsx`). Doesn't
+    violate the pedagogy rule (price/name auto-fetch only) — this is the
+    degrade-to-manual path for when that ONE fetch fails, not a second
+    auto-fetched field.
+  - **Future-owner note.** `docs/OWNER-NOTES.md` (new) — plain English:
+    what the app is, the four free-tier accounts it runs on (names only),
+    what runs itself (auto-deploy, daily keep-alive, 24h price cache,
+    evergreen code, Finnhub fallback), the one command for changing the
+    access code, what to check if students report it down (Supabase
+    paused → Restore button; Finnhub dead → prices go manual
+    automatically; bad deploy → roll back in Vercel's Deployments tab), and
+    that costs are $0. Linked from the top of `README.md`.
+  - **Ambiguity resolved:** whether "no fetched price available" (owner
+    item 6's exact phrasing) should be read as "gate the whole page" or
+    "just the display." Read as the former, since that's the actual
+    dead-end that existed — a page that never even creates the evaluation
+    row is a harder failure than a page that creates it with a blank price.
+  - **New verify script:** none needed — every Part B change here is
+    behavior/copy/routing, not a new pure computation; Part A's group-
+    subtitle removal is a straight deletion, nothing to golden-test.
+    `npm run verify-portfolio`, `verify-scoring`, `verify-valuation`,
+    `verify-display-groups` all still pass unchanged.
 - **Phase 6 — Final polish + evergreen launch.** Not started. Depends on
-  Phase 5. Set the evergreen access code (killing the dev seed
+  Phase 5 (migration 0010 application + owner review of the de-brand sweep
+  and hardening). Set the evergreen access code (killing the dev seed
   `WELCOME2026`, which is still the live code — this remains the critical
-  launch blocker), post the link + code to students once, and confirm there
-  is nothing left requiring recurring owner action.
+  launch blocker) with `scripts/set-access-code.mjs`, post the link + code
+  to students once, and confirm there is nothing left requiring recurring
+  owner action.
 
 ## Technical facts worth knowing before touching anything
 
@@ -461,8 +572,9 @@ Vercel. No manual deploy step.
   and key in every valuation input themselves; the app only does derived math.
 - **Route protection is layered**, don't rely on one layer alone: `src/proxy.ts`
   (Next.js 16's rename of `middleware.ts`) does a coarse logged-in check on every
-  request; `src/app/(authed)/(gated)/layout.tsx` does the real monthly-access check
-  and the admin bypass.
+  request (with `/api/keepalive` explicitly exempted for Vercel Cron, see Phase 5);
+  `src/app/(authed)/(gated)/layout.tsx` does the real access check (`hasAccess`,
+  evergreen since Phase 5 — no longer month-scoped) and the admin bypass.
 
 ## Environment
 
@@ -481,11 +593,18 @@ real values come from the owner or the Supabase / Finnhub dashboards:
 
 ## Where things live
 
-- `docs/framework-spec.md` — full FRIEDD SNAKE scoring spec, extracted from the
-  owner's source spreadsheet. Canonical reference for what every criterion means.
+- `docs/framework-spec.md` — full scoring spec, extracted from the owner's
+  source spreadsheet (internal doc — still uses the pre-de-brand framework
+  name; not shown to students, see Phase 5). Canonical reference for what
+  every criterion means.
 - `docs/phase3-valuation-spec.md` — buildable spec for the Phase 3 valuation module.
 - `docs/SETUP.md` — new-machine setup instructions for the owner (non-developer).
+- `docs/OWNER-NOTES.md` — plain-English "is it still working / what do I do"
+  doc for the owner, written for zero-maintenance "gift mode" (Phase 5).
+  Linked from the top of `README.md`.
 - `README.md` — human-facing setup + operations doc (Supabase setup, running
-  migrations, setting the monthly access code, running locally).
+  migrations, setting the access code, running locally).
+- `vercel.json` — the daily keep-alive cron (Phase 5), hits
+  `src/app/api/keepalive/route.ts`.
 - `scripts/` — `db-migrate.mjs`, `set-access-code.mjs`, `verify-scoring.mjs`,
   `verify-valuation.mjs`, `verify-display-groups.mjs`, `verify-portfolio.mjs`.

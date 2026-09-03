@@ -56,5 +56,6 @@ GitHub automatically updates the live site at https://friedd-snake.vercel.app wi
 a minute or two. Running it locally (steps above) is optional — it's only for
 previewing before something goes live, or for a developer/Claude Code to work on it.
 
-For monthly operations (rotating the student access code) and everything else,
-see `README.md` in the project root.
+For setting the student access code (a one-time thing now, not a monthly
+chore — see `docs/OWNER-NOTES.md`) and everything else, see `README.md` in
+the project root.

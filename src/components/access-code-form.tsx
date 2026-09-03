@@ -36,7 +36,7 @@ export function AccessCodeForm() {
         disabled={pending}
         className="w-full rounded-md bg-brand px-4 py-2 text-sm font-medium text-accent transition hover:bg-brand-dark disabled:opacity-60"
       >
-        {pending ? "Checking…" : "Unlock this month"}
+        {pending ? "Checking…" : "Unlock access"}
       </button>
     </form>
   );

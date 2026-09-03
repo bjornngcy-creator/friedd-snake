@@ -3,11 +3,19 @@
 // access_codes is still keyed by month and this script still writes
 // {month, code_hash} exactly as before. What changed is how the code gets
 // CHECKED (src/lib/actions/access-code.ts now always compares against
-// whichever row is most recent, not "this month's" row specifically) — so
-// running this once sets an evergreen code that keeps working indefinitely,
-// with no need to re-run it every month. Run it again later (with or
-// without an explicit month) only if you actually want to change the code;
-// the new row will sort newest and supersede the old one.
+// whichever row is most recent by month, not "this month's" row
+// specifically) — so running this once sets an evergreen code that keeps
+// working indefinitely, with no need to re-run it every month.
+//
+// RECOMMENDED: run it with just the code, no month argument — that always
+// stamps the current month, which is guaranteed to be the new latest row.
+// If you pass an explicit month older than the latest one already in
+// access_codes, this script now REFUSES and exits (QA fix, 2026-09-03):
+// verifyAccessCode only ever checks the latest row, so a code written under
+// an older month would be saved but never actually checked — a silent
+// no-op that looked like it worked. Run it again later (omitting the month
+// argument, or with today's month or later) only if you actually want to
+// change the code.
 //
 // Usage:
 //   node scripts/set-access-code.mjs <plaintext-code> [YYYY-MM]
@@ -102,6 +110,32 @@ async function main() {
   const supabase = createClient(url, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  // QA fix (2026-09-03): verifyAccessCode (src/lib/actions/access-code.ts)
+  // always checks the LATEST access_codes row by month — writing a row
+  // under a month OLDER than the current latest would succeed silently but
+  // never actually be checked by anyone. `month` sorts correctly as a
+  // plain string here since it's always zero-padded 'YYYY-MM'.
+  const { data: latest, error: latestError } = await supabase
+    .from("access_codes")
+    .select("month")
+    .order("month", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (latestError) {
+    console.error("Failed to check the existing access code rows:", latestError.message);
+    process.exit(1);
+  }
+
+  if (latest && month < latest.month) {
+    console.error(
+      `Refusing to set an access code for ${month} — that's older than the current latest row (${latest.month}). ` +
+        "verifyAccessCode only ever checks the latest row, so this would be saved but silently never checked. " +
+        "Omit the month argument (or pass today's month or later) to set the code."
+    );
+    process.exit(1);
+  }
 
   const { error } = await supabase
     .from("access_codes")

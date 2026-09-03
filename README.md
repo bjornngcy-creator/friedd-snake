@@ -145,8 +145,8 @@ Open [http://localhost:3000](http://localhost:3000). New students go
 ## What's in Phase 1
 
 - Email + password signup/login/logout (`/signup`, `/login`).
-- Monthly access-code gate (`/access-code`) — once unlocked for a
-  calendar month, a student stays unlocked until the month changes.
+- Access-code gate (`/access-code`) — evergreen since Phase 5 "gift mode":
+  once unlocked, a student stays unlocked forever, no renewal needed.
   5 consecutive wrong attempts locks a student out for 1 hour. Admins
   (`profiles.is_admin = true`) bypass this gate entirely.
 - `/admin` — placeholder, gated on `profiles.is_admin`; 404s for
@@ -224,10 +224,10 @@ Open [http://localhost:3000](http://localhost:3000). New students go
 - Deployment target is Cloudflare Pages (not set up yet).
 - Route protection is layered: `src/proxy.ts` (Next.js 16's rename of
   `middleware.ts`) does a coarse "are you logged in" check on every
-  request, and `src/app/(authed)/(gated)/layout.tsx` does the real
-  monthly-access check (and the admin bypass). Don't rely on proxy alone
-  for authorization — Next.js's own guidance is that a matcher change can
-  silently stop covering a route.
+  request, and `src/app/(authed)/(gated)/layout.tsx` does the real access
+  check (evergreen since Phase 5, not month-scoped — and the admin bypass).
+  Don't rely on proxy alone for authorization — Next.js's own guidance is
+  that a matcher change can silently stop covering a route.
 - `scripts/db-migrate.mjs` connects directly to Postgres (session pooler)
   to apply migrations — see step 3 above. It tracks what's applied in a
   `_migrations` table so it's safe to re-run.

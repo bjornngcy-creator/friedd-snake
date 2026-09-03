@@ -14,6 +14,11 @@ on it and track it in a simple portfolio planner. About 150 students use
 it. It was built to run with **zero ongoing maintenance** — that's the
 whole point of this note.
 
+**Live at:** https://equitycompass.vercel.app — this is the URL to give
+students/members. https://friedd-snake.vercel.app also still works (same
+site, same deployment, added earlier) — both point at the same thing, just
+give people the equitycompass one going forward.
+
 ## The accounts it runs on
 
 Four accounts, all free tier, all under your control. Names only below —
@@ -66,7 +71,11 @@ Run it once, from a computer with this repo checked out and `.env.local`
 filled in with your real Supabase keys (see `README.md` if you're setting
 this up from scratch). That's it — the new code works immediately and
 forever, no need to ever run it again unless you want to change the code
-again.
+again. **Run it exactly like that, with no second argument** — don't add a
+month after the code. The script will refuse to run if you ever do give it
+a month that's older than the last one it used, so you can't accidentally
+set a code that silently never works, but the simple form above is always
+the right one.
 
 ## If students report the app is down
 

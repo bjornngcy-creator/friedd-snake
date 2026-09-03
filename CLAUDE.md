@@ -17,8 +17,10 @@ The scoring framework itself is not hardcoded in components — it's versioned d
 the `framework_versions` table, and the evaluation form renders from that JSON
 definition. This lets the framework be edited without a code deploy (see Phase 5).
 
-Deployed at https://friedd-snake.vercel.app, auto-deployed from `main` on GitHub via
-Vercel. No manual deploy step.
+Deployed at https://equitycompass.vercel.app (added 2026-09-03 in Vercel — the
+canonical URL students/members get) and https://friedd-snake.vercel.app (still
+active, same deployment), auto-deployed from `main` on GitHub via Vercel. No
+manual deploy step.
 
 ## Working conventions
 

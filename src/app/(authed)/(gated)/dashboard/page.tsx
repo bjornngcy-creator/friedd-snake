@@ -180,7 +180,7 @@ function EmptyState() {
         <Step
           number={2}
           title="Score each criterion"
-          description="Work through F.R.I.E.D.D, Others, Risks, and Moats."
+          description="Work through the quantitative and qualitative checklists."
         />
         <Step
           number={3}

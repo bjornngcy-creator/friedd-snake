@@ -202,6 +202,9 @@ export async function deleteEvaluation(
 
 export type UpdateSharePriceResult = { ok: true } | { ok: false; error: string };
 
+/** No real stock trades anywhere near this — a generous ceiling that only exists to catch a fat-fingered/absurd value (e.g. a stray `1e300`) before it ever reaches the DB or a `$1e+300` render. */
+const MAX_MANUAL_SHARE_PRICE = 1_000_000;
+
 /**
  * Phase 5 hardening (owner item 6, Finnhub fallback) — share price is
  * normally the ONE thing this app auto-fetches (pedagogy rule, CLAUDE.md);
@@ -222,6 +225,16 @@ export async function updateSharePrice(
 
   if (!Number.isFinite(price) || price <= 0) {
     return { ok: false, error: "Enter a price greater than 0." };
+  }
+
+  // QA fix (2026-09-03): unbounded above, a fat-fingered/pasted `1e300`
+  // used to sail straight through the `> 0` check and into the DB,
+  // rendering as `$1e+300` wherever the price displays.
+  if (price > MAX_MANUAL_SHARE_PRICE) {
+    return {
+      ok: false,
+      error: `That's higher than any real stock price — enter a number under $${MAX_MANUAL_SHARE_PRICE.toLocaleString("en-US")}.`,
+    };
   }
 
   const { error } = await supabase
